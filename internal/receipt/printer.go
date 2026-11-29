@@ -458,7 +458,7 @@ func (p *Printer) PrintPutAsideTicket(pa PutAside) error {
 	if err := sendRaw([]byte{0x1b, '@'}); err != nil {
 		return err
 	}
-	time.Sleep(200 * time.Millisecond)
+	sleep(200 * time.Millisecond)
 
 	// Set character table
 	if err := sendRaw([]byte{0x1b, 't', 0x13}); err != nil {

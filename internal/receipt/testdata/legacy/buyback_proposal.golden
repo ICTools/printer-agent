@@ -1,0 +1,19 @@
+<1B>@<1B>t<13><1B>a<01>Librairie Exemple
+Rue des Tests 1, 1000 Bruxelles
+Tel: 02 000 00 00
+TVA: BE0000000097
+
+<1B>a<00>Date: 29/11/2026 09:05
+Ticket: BUY-20261120-AB12CD34
+
+<1B>E<01>ARTICLE                QTE         PRIX
+<1B>E<00>------------------------------------------------
+------------------------------------------------
+<1B>a<02><1B>E<01>TOTAL:      3.40 EUR
+<1B>E<00>
+<1B>a<01>Merci de votre visite!
+<1D>hd<1D>w<02><1D>H<02><1D>f<00><1D>kI<17>{BBUY-{C<14><1A><0B><14>{B-AB12CD34
+
+
+
+<1D>V<01>

@@ -1,0 +1,14 @@
+{
+  "type": "put_aside",
+  "customer_name": "Jeanne Exemple",
+  "customer_name_size": "quadruple",
+  "customer_phone": "0400 00 00 00",
+  "product_name": "Le Voyage imaginaire, tome 2 : le retour des cartographes",
+  "product_barcode": "9780000000002",
+  "quantity": 1,
+  "order_item_id": "01JDEXAMPLE0000000000000A1",
+  "order_id": "01JDEXAMPLE0000000000000B2",
+  "order_barcode": "POS-20261118-QRSTUVWXYZ",
+  "order_date": "18/11/2026",
+  "paper_feed_lines": 50
+}

@@ -1,0 +1,13 @@
+{
+  "barcode": "BUY-20261120-AB12CD34",
+  "items": [
+    {"name": "Roman d'occasion fictif", "quantity": 1, "unit_price": "1.40"},
+    {"name": "Essai fictif", "quantity": 1, "unit_price": "2.00"}
+  ],
+  "payments": ["Espèces"],
+  "total": "3.40",
+  "title": "RACHAT LIVRES",
+  "bonus": "0.00",
+  "total_payment": "3.40",
+  "store_address_1": "Librairie Exemple", "store_address_2": "Rue des Tests 1, 1000 Bruxelles", "store_phone": "02 000 00 00", "store_vat": "BE0000000097"
+}

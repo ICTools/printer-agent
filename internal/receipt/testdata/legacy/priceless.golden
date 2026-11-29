@@ -1,0 +1,22 @@
+<1B>@<1B>t<13><1B>a<01>Librairie Exemple
+Rue des Tests 1, 1000 Bruxelles
+Tel: 02 000 00 00
+TVA: BE0000000097
+
+<1B>E<01>TICKET DE RETOUR
+
+<1B>E<00><1B>a<00>Date: 29/11/2026 09:05
+Ticket: POS-20261127-ABCDEFGHJK
+
+<1B>E<01>ARTICLE                                      QTE
+<1B>E<00>------------------------------------------------
+Le Voyage imaginaire                           1
+Album illustre                                 1
+------------------------------------------------
+
+<1B>a<01>Merci de votre visite!
+<1D>hd<1D>w<02><1D>H<02><1D>f<00><1D>kI<19>{BPOS-{C<14><1A><0B><1B>{B-ABCDEFGHJK
+
+
+
+<1D>V<01>

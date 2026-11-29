@@ -1,0 +1,11 @@
+{
+  "type": "put_aside",
+  "customer_name": "Jeanne Exemple",
+  "customer_phone": null,
+  "product_name": "Roman fictif",
+  "product_barcode": null,
+  "quantity": 2,
+  "order_id": "01JDEXAMPLE0000000000000B2",
+  "order_barcode": "POS-20261118-QRSTUVWXYZ",
+  "order_date": "18/11/2026"
+}

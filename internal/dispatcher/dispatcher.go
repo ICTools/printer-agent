@@ -38,6 +38,17 @@ type Dispatcher struct {
 	registry *registry.Registry
 	mutexes  map[string]*sync.Mutex
 	mu       sync.RWMutex // protects mutexes map
+
+	// clock is the agent clock, printed on tickets that carry no operation date.
+	// nil means time.Now; tests replace it.
+	clock func() time.Time
+}
+
+func (d *Dispatcher) now() time.Time {
+	if d.clock != nil {
+		return d.clock()
+	}
+	return time.Now()
 }
 
 // NewDispatcher creates a new dispatcher with default config.
@@ -181,38 +192,7 @@ func (d *Dispatcher) dispatchReceipt(job api.Job, printer *registry.PrinterInfo)
 		return d.dispatchPutAside(job, printer)
 	}
 
-	// Convert API items to receipt items
-	items := make([]receipt.ReceiptItem, len(payload.Items))
-	for i, item := range payload.Items {
-		items[i] = receipt.ReceiptItem{
-			Name:              item.Name,
-			Quantity:          item.Quantity,
-			UnitPrice:         item.UnitPrice,
-			DiscountPercent:   item.DiscountPercent,
-			OriginalUnitPrice: item.OriginalUnitPrice,
-		}
-	}
-
-	r := receipt.Receipt{
-		StoreAddress1:  payload.StoreAddress1,
-		StoreAddress2:  payload.StoreAddress2,
-		StorePhone:     payload.StorePhone,
-		StoreVAT:       payload.StoreVAT,
-		StoreSocial:    payload.StoreSocial,
-		StoreWebsite:   payload.StoreWebsite,
-		Barcode:        payload.Barcode,
-		Items:          items,
-		Payments:       payload.Payments,
-		CreatedAt:      time.Now(),
-		Subtotal:       payload.Subtotal,
-		Total:          payload.Total,
-		DiscountLabel:  payload.DiscountLabel,
-		DiscountAmount: payload.DiscountAmount,
-		// chapitreneuf #874: CODE128 sale barcode, gift/return slips without prices.
-		BarcodeSymbology: payload.BarcodeSymbology,
-		IsGiftReceipt:    payload.IsGiftReceipt,
-		IsReturnReceipt:  payload.IsReturnReceipt,
-	}
+	r := receipt.FromPayload(payload, d.now())
 
 	p := receipt.NewPrinter(printer.DevicePath)
 	return p.PrintReceipt(r)
@@ -225,15 +205,7 @@ func (d *Dispatcher) dispatchPutAside(job api.Job, printer *registry.PrinterInfo
 		return fmt.Errorf("parsing put_aside payload: %w", err)
 	}
 
-	pa := receipt.PutAside{
-		CustomerName:   payload.CustomerName,
-		CustomerPhone:  payload.CustomerPhone,
-		ProductName:    payload.ProductName,
-		ProductBarcode: payload.ProductBarcode,
-		Quantity:       payload.Quantity,
-		OrderBarcode:   payload.OrderBarcode,
-		OrderDate:      payload.OrderDate,
-	}
+	pa := receipt.PutAsideFromPayload(payload)
 
 	p := receipt.NewPrinter(printer.DevicePath)
 	return p.PrintPutAsideTicket(pa)
