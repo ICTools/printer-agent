@@ -45,6 +45,43 @@ type Receipt struct {
 	// IsGiftReceipt / IsReturnReceipt hide every price and the total (chapitreneuf #874).
 	IsGiftReceipt   bool
 	IsReturnReceipt bool
+
+	// chapitreneuf#1001 payload contract. Every field is optional: an empty field prints
+	// nothing. Amounts are printed as sent, the agent never computes with them.
+	Type            string // payload "type": "", "sale", "gift", "priceless", "buyback", "buyback_proposal", "return"
+	Title           string // printed as is, centered and bold
+	IsDuplicate     bool   // reprint: DUPLICATA under the title
+	IsProposal      bool   // buyback proposal
+	OperationDate   string // RFC 3339; empty or unparsable: CreatedAt is printed
+	OriginalBarcode string // return: barcode of the original sale
+	CashierName     string
+	CustomerName    string // customer, or seller on buyback tickets
+	BuybackItems    []CreditLine
+	ReturnCredits   []CreditLine
+	Bonus           string
+	BonusLabel      string
+	TotalPayment    string
+	PaymentLines    []PaymentLine
+	GiftCardBarcode string
+	GiftCardAmount  string
+}
+
+// CreditLine is a credit deducted from a sale (buyback credit, return credit).
+type CreditLine struct {
+	Name    string
+	Barcode string
+	Amount  string // sent positive, printed with a minus sign
+}
+
+// PaymentLine is one payment with its amount and details.
+type PaymentLine struct {
+	Label           string
+	Amount          string
+	AmountGiven     string // cash received
+	ChangeGiven     string // change given back
+	GiftCardLast4   string
+	GiftCardBalance string // balance of the gift card after the operation
+	Reference       string // transfer / cheque reference
 }
 
 type ReceiptItem struct {
@@ -162,10 +199,18 @@ var sleep = time.Sleep
 
 // writeReceipt renders the receipt as ESC/POS bytes.
 //
-// Gift and return receipts (is_gift_receipt / is_return_receipt, chapitreneuf #874) carry a
-// title and never show a price, a discount, a subtotal, a total or the payments. Every
-// receipt ends with the sale barcode (CODE128, see writeSaleBarcode).
+// Layout (chapitreneuf#1001), the same blocks in the same order on every ticket, a block
+// without data is not printed: store identity, title and DUPLICATA, date / reference /
+// cashier / customer, lines, subtotal and deductions, TOTAL, payments, footer, barcode.
+//
+// Priceless tickets (gift slip, priceless copy: is_gift_receipt / is_return_receipt,
+// chapitreneuf #874) never show a price, a discount, a subtotal, a total or the payments.
+// Every receipt ends with the sale barcode (CODE128, see writeSaleBarcode).
+//
+// Texts from the payload are printed as data: control characters are stripped first
+// (see clean), so a name or a label can never carry an ESC/POS command.
 func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
+	r = r.sanitized()
 	sendLine := func(data string) error {
 		data = removeAccents(data)
 		_, err := w.Write([]byte(data))
@@ -176,7 +221,8 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 		return err
 	}
 	nl := "\n"
-	priceless := r.IsGiftReceipt || r.IsReturnReceipt
+	v := r.variant()
+	priceless := v == variantPriceless
 
 	if err := sendRaw([]byte{0x1b, '@'}); err != nil {
 		return err
@@ -195,10 +241,10 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 		return err
 	}
 
-	storeAddress1 := getEnvOrDefault("STORE_ADDRESS_LINE1", r.StoreAddress1)
-	storeAddress2 := getEnvOrDefault("STORE_ADDRESS_LINE2", r.StoreAddress2)
-	storePhone := getEnvOrDefault("STORE_PHONE", r.StorePhone)
-	storeVAT := getEnvOrDefault("STORE_VAT_NUMBER", r.StoreVAT)
+	storeAddress1 := clean(getEnvOrDefault("STORE_ADDRESS_LINE1", r.StoreAddress1))
+	storeAddress2 := clean(getEnvOrDefault("STORE_ADDRESS_LINE2", r.StoreAddress2))
+	storePhone := clean(getEnvOrDefault("STORE_PHONE", r.StorePhone))
+	storeVAT := clean(getEnvOrDefault("STORE_VAT_NUMBER", r.StoreVAT))
 
 	if storeAddress1 != "" {
 		if err := sendLine(storeAddress1 + nl); err != nil {
@@ -224,11 +270,22 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 		return err
 	}
 
-	if title := r.title(); title != "" {
+	// Title and DUPLICATA marker, centered and bold.
+	if title := r.title(); title != "" || r.IsDuplicate {
 		if err := sendRaw([]byte{0x1b, 'E', 1}); err != nil {
 			return err
 		}
-		if err := sendLine(title + nl + nl); err != nil {
+		if title != "" {
+			if err := sendLine(title + nl); err != nil {
+				return err
+			}
+		}
+		if r.IsDuplicate {
+			if err := sendLine("DUPLICATA" + nl); err != nil {
+				return err
+			}
+		}
+		if err := sendLine(nl); err != nil {
 			return err
 		}
 		if err := sendRaw([]byte{0x1b, 'E', 0}); err != nil {
@@ -240,11 +297,30 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 		return err
 	}
 
-	date := r.CreatedAt.Format("02/01/2006 15:04")
-	if err := sendLine(fmt.Sprintf("Date: %s%s", date, nl)); err != nil {
+	// Date of the operation, reference, cashier, customer: one per line.
+	if err := sendLine(fmt.Sprintf("Date: %s%s", r.dateText(), nl)); err != nil {
 		return err
 	}
-	if err := sendLine(fmt.Sprintf("Ticket: %s%s%s", r.Barcode, nl, nl)); err != nil {
+	if err := sendLine(fmt.Sprintf("Ticket: %s%s", r.Barcode, nl)); err != nil {
+		return err
+	}
+	customerLabel := "Client: "
+	if v == variantBuyback || v == variantProposal {
+		customerLabel = "Vendeur: "
+	}
+	for _, info := range []struct{ label, value string }{
+		{"Ticket d'origine: ", r.OriginalBarcode},
+		{"Caissier: ", r.CashierName},
+		{customerLabel, r.CustomerName},
+	} {
+		if info.value == "" {
+			continue
+		}
+		if err := sendLine(truncate(info.label+info.value, lineWidth) + nl); err != nil {
+			return err
+		}
+	}
+	if err := sendLine(nl); err != nil {
 		return err
 	}
 
@@ -280,14 +356,10 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 			}
 			continue
 		}
-		name := it.Name
-		if len(name) > 22 {
-			name = name[:22]
-		}
-		line := name
-		line += spaces(col2 - len(line))
+		line := truncate(it.Name, 22)
+		line += spaces(col2 - width(line))
 		line += fmt.Sprintf("%3d", it.Quantity)
-		line += spaces(col3 - len(line))
+		line += spaces(col3 - width(line))
 		line += fmt.Sprintf("%6s", it.UnitPrice)
 		if err := sendLine(line + nl); err != nil {
 			return err
@@ -299,7 +371,7 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 				origPrice = it.UnitPrice
 			}
 			detail := fmt.Sprintf("  %d x %s  -%s%%", it.Quantity, origPrice, it.DiscountPercent)
-			detail += spaces(lineWidth - len(detail) - len(it.UnitPrice))
+			detail += spaces(lineWidth - width(detail) - width(it.UnitPrice))
 			detail += it.UnitPrice
 			if err := sendLine(detail + nl); err != nil {
 				return err
@@ -312,7 +384,7 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 	}
 
 	if !priceless {
-		if err := p.writeTotals(sendLine, sendRaw, r); err != nil {
+		if err := p.writeTotals(sendLine, sendRaw, r, v); err != nil {
 			return err
 		}
 	}
@@ -320,21 +392,76 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 		return err
 	}
 
+	// Left-aligned block under the total: the two options of a proposal, or the payments
+	// with their amounts. Never on a priceless ticket.
+	var heading string
+	var block []string
+	switch v {
+	case variantPriceless:
+	case variantProposal:
+		if r.TotalPayment != "" {
+			heading = "AU CHOIX"
+			block = []string{
+				lr("En especes ou virement", r.totalText(v)),
+				lr("En avoir ou carte cadeau (bonus inclus)", r.TotalPayment),
+			}
+		}
+	default:
+		if block = r.paymentBlock(v); len(block) > 0 {
+			heading = "PAIEMENT"
+			if v == variantReturn {
+				heading = "COMPENSATION"
+			}
+		}
+	}
+	if len(block) > 0 {
+		if err := sendRaw([]byte{0x1b, 'a', 0, 0x1b, 'E', 1}); err != nil {
+			return err
+		}
+		if err := sendLine(heading + nl); err != nil {
+			return err
+		}
+		if err := sendRaw([]byte{0x1b, 'E', 0}); err != nil {
+			return err
+		}
+		if err := sendLine(strings.Join(block, nl) + nl + nl); err != nil {
+			return err
+		}
+	}
+
 	if err := sendRaw([]byte{0x1b, 'a', 1}); err != nil {
 		return err
 	}
-	if len(r.Payments) > 0 && !priceless {
-		payLine := "PAIEMENT: " + strings.Join(r.Payments, ", ")
-		if err := sendLine(payLine + nl + nl); err != nil {
-			return err
+	// Payloads without payment_lines: payment labels on one centered line, then the gift
+	// card credited by a buyback.
+	if len(block) == 0 && (v == variantSale || v == variantReturn || v == variantBuyback) {
+		if len(r.Payments) > 0 {
+			if err := sendLine("PAIEMENT: " + strings.Join(r.Payments, ", ") + nl); err != nil {
+				return err
+			}
+		}
+		if card := r.giftCardFallback(); len(card) > 0 {
+			if err := sendRaw([]byte{0x1b, 'a', 0}); err != nil {
+				return err
+			}
+			if err := sendLine(strings.Join(card, nl) + nl + nl); err != nil {
+				return err
+			}
+			if err := sendRaw([]byte{0x1b, 'a', 1}); err != nil {
+				return err
+			}
+		} else if len(r.Payments) > 0 {
+			if err := sendLine(nl); err != nil {
+				return err
+			}
 		}
 	}
 	if err := sendLine("Merci de votre visite!" + nl); err != nil {
 		return err
 	}
 
-	storeSocial := getEnvOrDefault("STORE_SOCIAL_HANDLE", r.StoreSocial)
-	storeWebsite := getEnvOrDefault("STORE_WEBSITE", r.StoreWebsite)
+	storeSocial := clean(getEnvOrDefault("STORE_SOCIAL_HANDLE", r.StoreSocial))
+	storeWebsite := clean(getEnvOrDefault("STORE_WEBSITE", r.StoreWebsite))
 	if storeSocial != "" {
 		if err := sendLine(storeSocial + nl); err != nil {
 			return err
@@ -368,51 +495,30 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 // lineWidth is the number of font A characters per line on 80 mm paper.
 const lineWidth = 48
 
-// title is printed in bold at the top of gift and return receipts.
-func (r Receipt) title() string {
-	switch {
-	case r.IsGiftReceipt:
-		return "TICKET CADEAU"
-	case r.IsReturnReceipt:
-		return "TICKET DE RETOUR"
-	default:
-		return ""
-	}
-}
-
 // pricelessItemLine prints the item name (up to 43 characters) and the quantity, never a price.
 func pricelessItemLine(it ReceiptItem) string {
-	name := it.Name
-	if len(name) > lineWidth-5 {
-		name = name[:lineWidth-5]
-	}
+	name := truncate(it.Name, lineWidth-5)
 	qty := fmt.Sprintf("%3d", it.Quantity)
-	return name + spaces(lineWidth-len(name)-len(qty)) + qty
+	return name + spaces(lineWidth-width(name)-len(qty)) + qty
 }
 
-// writeTotals prints the optional subtotal and discount, then the total (priced receipts only).
-func (p *Printer) writeTotals(sendLine func(string) error, sendRaw func([]byte) error, r Receipt) error {
+// writeTotals prints the subtotal and the deductions when there are any, then the total
+// (priced receipts only). Every amount comes from the payload.
+func (p *Printer) writeTotals(sendLine func(string) error, sendRaw func([]byte) error, r Receipt, v variant) error {
 	nl := "\n"
 	if err := sendRaw([]byte{0x1b, 'a', 2}); err != nil {
 		return err
 	}
 
-	// If discount info is present, show subtotal + discount + total
-	if r.DiscountLabel != "" && r.DiscountAmount != "" {
-		subtotal := r.Subtotal
-		if subtotal == "" {
-			subtotal = computeTotal(r.Items)
+	// Subtotal as soon as a deduction or a bonus follows. These lines fill the line width,
+	// so they read "label on the left, amount on the right" under right alignment.
+	if deductions := r.deductionLines(v); len(deductions) > 0 {
+		if subtotal := r.subtotalText(v); subtotal != "" {
+			if err := sendLine(lr("Sous-total", subtotal) + nl); err != nil {
+				return err
+			}
 		}
-		subLine := "Sous-total"
-		subLine += spaces(lineWidth - len(subLine) - len(subtotal))
-		subLine += subtotal
-		if err := sendLine(subLine + nl); err != nil {
-			return err
-		}
-		discLine := r.DiscountLabel
-		discLine += spaces(lineWidth - len(discLine) - len(r.DiscountAmount))
-		discLine += r.DiscountAmount
-		if err := sendLine(discLine + nl); err != nil {
+		if err := sendLine(strings.Join(deductions, nl) + nl); err != nil {
 			return err
 		}
 	}
@@ -420,11 +526,11 @@ func (p *Printer) writeTotals(sendLine func(string) error, sendRaw func([]byte) 
 	if err := sendRaw([]byte{0x1b, 'E', 1}); err != nil {
 		return err
 	}
-	total := r.Total
-	if total == "" {
-		total = computeTotal(r.Items)
+	format := "TOTAL:      %s EUR%s"
+	if v == variantReturn {
+		format = "TOTAL RENDU: %s EUR%s"
 	}
-	if err := sendLine(fmt.Sprintf("TOTAL:      %s EUR%s", total, nl)); err != nil {
+	if err := sendLine(fmt.Sprintf(format, r.totalText(v), nl)); err != nil {
 		return err
 	}
 	return sendRaw([]byte{0x1b, 'E', 0})
@@ -432,6 +538,14 @@ func (p *Printer) writeTotals(sendLine func(string) error, sendRaw func([]byte) 
 
 // PrintPutAsideTicket prints a "mise de cote" ticket for reserved products.
 func (p *Printer) PrintPutAsideTicket(pa PutAside) error {
+	// Payload texts are data: no control character reaches the printer.
+	pa.CustomerName = stripControl(pa.CustomerName)
+	pa.CustomerPhone = stripControl(pa.CustomerPhone)
+	pa.ProductName = stripControl(pa.ProductName)
+	pa.ProductBarcode = stripControl(pa.ProductBarcode)
+	pa.OrderBarcode = stripControl(pa.OrderBarcode)
+	pa.OrderDate = stripControl(pa.OrderDate)
+
 	f, err := os.OpenFile(p.Device, os.O_WRONLY, 0)
 	if err != nil {
 		return err
@@ -458,7 +572,7 @@ func (p *Printer) PrintPutAsideTicket(pa PutAside) error {
 	if err := sendRaw([]byte{0x1b, '@'}); err != nil {
 		return err
 	}
-	time.Sleep(200 * time.Millisecond)
+	sleep(200 * time.Millisecond)
 
 	// Set character table
 	if err := sendRaw([]byte{0x1b, 't', 0x13}); err != nil {

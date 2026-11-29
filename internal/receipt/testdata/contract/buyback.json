@@ -1,0 +1,27 @@
+{
+  "type": "buyback",
+  "title": "RACHAT LIVRES",
+  "barcode": "BUY-20261120-AB12CD34",
+  "barcode_symbology": "CODE128",
+  "operation_date": "2026-11-20T11:05:00+01:00",
+  "cashier_name": "Camille",
+  "customer_name": "Paul Fictif",
+  "items": [
+    {"name": "Roman d'occasion fictif", "quantity": 1, "unit_price": "1.40"},
+    {"name": "Essai fictif", "quantity": 1, "unit_price": "2.00"}
+  ],
+  "total": "3.40",
+  "bonus": "0.34",
+  "bonus_label": "Bonus avoir +10 %",
+  "total_payment": "3.74",
+  "payments": ["Bon d'achat"],
+  "payment_lines": [
+    {"method": "gift_card", "label": "Carte cadeau", "amount": "3.74", "gift_card_last4": "4821", "gift_card_balance": "18.74"}
+  ],
+  "gift_card_barcode": "GC-TEST-00004821",
+  "gift_card_amount": "18.74",
+  "store_address_1": "Librairie Exemple",
+  "store_address_2": "Rue des Tests 1, 1000 Bruxelles",
+  "store_phone": "02 000 00 00",
+  "store_vat": "BE0000000097"
+}

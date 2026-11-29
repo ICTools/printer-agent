@@ -1,0 +1,9 @@
+{
+  "barcode": "POS-20261127-ABCDEFGHJK",
+  "barcode_symbology": "CODE128",
+  "items": [
+    {"name": "Album illustré", "quantity": 1}
+  ],
+  "is_gift_receipt": true,
+  "store_address_1": "Librairie Exemple", "store_address_2": "Rue des Tests 1, 1000 Bruxelles", "store_phone": "02 000 00 00", "store_vat": "BE0000000097"
+}

@@ -1,0 +1,9 @@
+{
+  "barcode": "BUY-20261120-AB12CD34",
+  "total": "3.40",
+  "title": "PROPOSITION RACHAT",
+  "item_count": 2,
+  "is_proposal": true,
+  "customer_name": "Paul Fictif",
+  "store_address_1": "Librairie Exemple", "store_address_2": "Rue des Tests 1, 1000 Bruxelles", "store_phone": "02 000 00 00", "store_vat": "BE0000000097"
+}

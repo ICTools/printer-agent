@@ -169,7 +169,7 @@ func writeQRCode(w io.Writer, value string) error {
 	cmd = append(cmd, data...)
 	cmd = append(cmd, 0x1d, '(', 'k', 3, 0, 49, 81, 48) // print
 	cmd = append(cmd, '\n')
-	cmd = append(cmd, []byte(removeAccents(value)+"\n")...) // human readable code under the QR
+	cmd = append(cmd, []byte(clean(value)+"\n")...) // human readable code under the QR
 	_, err := w.Write(cmd)
 	return err
 }
