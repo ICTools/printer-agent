@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"time"
 )
@@ -53,8 +54,17 @@ type FetchNextJobParams struct {
 }
 
 // ReceiptPayload is the payload for a receipt print job.
+//
+// Contract: chapitreneuf#1001. Every field is optional. Fields the agent read before #1001
+// keep their JSON type for ever (a type mismatch on one of them fails the whole payload and
+// the ticket is not printed): payments is a list of strings, amounts are strings,
+// items[].quantity is an integer. Fields added by #1001 use the Lenient* types: a wrongly
+// typed value is read as "absent" and the rest of the ticket still prints. Unknown keys are
+// ignored, including the reserved VAT block (vat_lines, vat_margin_mention).
 type ReceiptPayload struct {
-	Type           string        `json:"type,omitempty"` // "put_aside" for put-aside tickets
+	// Type selects the ticket variant: "" / "sale", "gift", "priceless", "buyback",
+	// "buyback_proposal", "return", "put_aside". An unknown value prints as a sale.
+	Type           string        `json:"type,omitempty"`
 	StoreAddress1  string        `json:"store_address_1,omitempty"`
 	StoreAddress2  string        `json:"store_address_2,omitempty"`
 	StorePhone     string        `json:"store_phone,omitempty"`
@@ -71,9 +81,127 @@ type ReceiptPayload struct {
 	// BarcodeSymbology is how Barcode is printed: "CODE128" (chapitreneuf #874). Servers
 	// that predate the field omit it, and the agent then prints CODE128 as well.
 	BarcodeSymbology string `json:"barcode_symbology,omitempty"`
-	// IsGiftReceipt / IsReturnReceipt: gift or return slip, printed without any price or total.
+	// IsGiftReceipt / IsReturnReceipt: gift slip or priceless copy, printed without any price or total.
 	IsGiftReceipt   bool `json:"is_gift_receipt,omitempty"`
 	IsReturnReceipt bool `json:"is_return_receipt,omitempty"`
+
+	// --- chapitreneuf#1001 ---
+
+	// Title is printed as is, centered and bold ("RACHAT LIVRES", "RETOUR", ...).
+	Title LenientString `json:"title,omitempty"`
+	// IsDuplicate marks a reprint: a DUPLICATA line under the title.
+	IsDuplicate LenientBool `json:"is_duplicate,omitempty"`
+	// IsProposal: buyback proposal (same as type "buyback_proposal").
+	IsProposal LenientBool `json:"is_proposal,omitempty"`
+	// OperationDate is the date of the sale / return / buyback, RFC 3339 with offset. It is
+	// printed as the wall clock time it carries. Absent or unparsable: the agent clock.
+	OperationDate   LenientString `json:"operation_date,omitempty"`
+	OriginalBarcode LenientString `json:"original_barcode,omitempty"`
+	CashierName     LenientString `json:"cashier_name,omitempty"`
+	// CustomerName is the customer, or the seller on buyback tickets.
+	CustomerName LenientString `json:"customer_name,omitempty"`
+	// BuybackItems / ReturnCredits: credits deducted from a sale, amounts sent positive.
+	BuybackItems  CreditLines `json:"buyback_items,omitempty"`
+	ReturnCredits CreditLines `json:"return_credits,omitempty"`
+	// Bonus is added on a buyback paid as store credit; BonusLabel is its label.
+	Bonus      LenientString `json:"bonus,omitempty"`
+	BonusLabel LenientString `json:"bonus_label,omitempty"`
+	// TotalPayment is the amount actually paid on a buyback (bonus included), or the
+	// store-credit option of a proposal.
+	TotalPayment LenientString `json:"total_payment,omitempty"`
+	// PaymentLines details the payments. Payments (labels only) is still sent for agents
+	// that predate #1001 and is only printed when PaymentLines is empty.
+	PaymentLines PaymentLines `json:"payment_lines,omitempty"`
+	// GiftCardBarcode / GiftCardAmount: gift card credited by a buyback and its balance
+	// after the credit (payloads without payment_lines).
+	GiftCardBarcode LenientString `json:"gift_card_barcode,omitempty"`
+	GiftCardAmount  LenientString `json:"gift_card_amount,omitempty"`
+}
+
+// CreditLine is an entry of buyback_items / return_credits.
+type CreditLine struct {
+	Name    LenientString `json:"name,omitempty"`
+	Barcode LenientString `json:"barcode,omitempty"`
+	Amount  LenientString `json:"amount,omitempty"`
+}
+
+// PaymentLine is an entry of payment_lines.
+type PaymentLine struct {
+	Method          LenientString `json:"method,omitempty"` // reserved, not printed
+	Label           LenientString `json:"label,omitempty"`
+	Amount          LenientString `json:"amount,omitempty"`
+	AmountGiven     LenientString `json:"amount_given,omitempty"`
+	ChangeGiven     LenientString `json:"change_given,omitempty"`
+	GiftCardLast4   LenientString `json:"gift_card_last4,omitempty"`
+	GiftCardBalance LenientString `json:"gift_card_balance,omitempty"`
+	Reference       LenientString `json:"reference,omitempty"`
+}
+
+// LenientString reads a JSON string. A JSON number is kept as the literal that was sent
+// (an amount sent as 12.5 prints "12.5": the agent never reformats an amount). Anything
+// else (null, boolean, object, array) reads as "". It never fails the payload.
+type LenientString string
+
+func (s *LenientString) UnmarshalJSON(b []byte) error {
+	*s = ""
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 {
+		return nil
+	}
+	switch c := b[0]; {
+	case c == '"':
+		var v string
+		if err := json.Unmarshal(b, &v); err == nil {
+			*s = LenientString(v)
+		}
+	case c == '-' || (c >= '0' && c <= '9'):
+		*s = LenientString(b)
+	}
+	return nil
+}
+
+// LenientBool is true only for the JSON boolean true. It never fails the payload.
+type LenientBool bool
+
+func (v *LenientBool) UnmarshalJSON(b []byte) error {
+	*v = LenientBool(string(bytes.TrimSpace(b)) == "true")
+	return nil
+}
+
+// CreditLines reads an array of objects; a value that is not an array reads as empty and
+// an entry that is not an object is skipped. It never fails the payload.
+type CreditLines []CreditLine
+
+func (l *CreditLines) UnmarshalJSON(b []byte) error {
+	*l = lenientList[CreditLine](b)
+	return nil
+}
+
+// PaymentLines reads an array of objects, with the same tolerance as CreditLines.
+type PaymentLines []PaymentLine
+
+func (l *PaymentLines) UnmarshalJSON(b []byte) error {
+	*l = lenientList[PaymentLine](b)
+	return nil
+}
+
+func lenientList[T any](b []byte) []T {
+	var raw []json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil
+	}
+	var out []T
+	for _, entry := range raw {
+		if e := bytes.TrimSpace(entry); len(e) == 0 || e[0] != '{' {
+			continue
+		}
+		var v T
+		if err := json.Unmarshal(entry, &v); err != nil {
+			continue
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 // PutAsidePayload is the payload for a "put aside" ticket.

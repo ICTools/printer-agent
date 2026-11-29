@@ -1,0 +1,26 @@
+               Librairie Exemple
+        Rue des Tests 1, 1000 Bruxelles
+               Tel: 02 000 00 00
+               TVA: BE0000000097
+
+                 RACHAT LIVRES
+
+Date: 20/11/2026 11:05
+Ticket: BUY-20261120-AB12CD34
+Caissier: Camille
+Vendeur: Paul Fictif
+
+ARTICLE                QTE         PRIX
+------------------------------------------------
+Roman d'occasion ficti   1           1.40
+Essai fictif             1           2.00
+------------------------------------------------
+Sous-total                                  3.40
+Bonus avoir +10 %                          +0.34
+                            TOTAL:      3.74 EUR
+
+PAIEMENT
+Carte cadeau ...4821                        3.74
+  Nouveau solde                            18.74
+
+             Merci de votre visite!

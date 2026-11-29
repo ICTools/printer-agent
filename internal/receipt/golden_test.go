@@ -111,7 +111,7 @@ func assertGolden(t *testing.T, dir string) {
 }
 
 // Payloads as chapitreneuf develop sends them before #1001. Their rendering is frozen:
-// it only changes where the #1001 contract says so (see testdata/legacy/README.md).
+// it only changes where the #1001 contract says so (see testdata/README.md).
 func TestLegacyPayloadsKeepTheirRendering(t *testing.T) {
 	assertGolden(t, "legacy")
 }

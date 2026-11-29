@@ -523,9 +523,47 @@ Response:
 | `store_vat` | string | Non | Numéro TVA |
 | `store_social` | string | Non | Réseaux sociaux |
 | `store_website` | string | Non | Site web |
+| `subtotal`, `total` | string | Non | Sous-total et total, imprimés tels quels |
+| `discount_label`, `discount_amount` | string | Non | Remise adhérent (montant positif, imprimé avec `-`) |
+| `barcode_symbology` | string | Non | `CODE128` (défaut) ou `QR` |
+| `is_gift_receipt`, `is_return_receipt` | bool | Non | Ticket sans prix |
 
-> Le total est calculé automatiquement. La date/heure est prise à l'impression.
 > Les champs `store_*` peuvent être configurés via variables d'environnement.
+> Sans `total`, le total est calculé à partir des lignes (anciens serveurs) ; sinon l'agent
+> imprime les montants reçus sans rien recalculer.
+
+#### Contrat des tickets cohérents (chapitreneuf#1001)
+
+Tous ces champs sont optionnels : un champ absent, `null` ou vide n'imprime rien, un champ
+inconnu est ignoré. Les montants sont des chaînes (`"12.50"`), envoyés positifs ; l'agent
+ajoute le signe et ne fait aucun calcul.
+
+| Champ | Type | Rendu |
+|-------|------|-------|
+| `type` | string | `sale` (défaut), `gift`, `priceless`, `buyback`, `buyback_proposal`, `return`, `put_aside`. Valeur inconnue : vente |
+| `title` | string | Titre centré en gras, tel quel. Absent : `TICKET CADEAU` / `TICKET DE RETOUR` selon les drapeaux |
+| `is_duplicate` | bool | Ligne `DUPLICATA` sous le titre |
+| `is_proposal` | bool | Proposition de rachat (comme `type: buyback_proposal`) |
+| `operation_date` | string RFC 3339 | `Date: 27/11/2026 15:42`, heure portée par la chaîne, sans conversion. Absent ou illisible : heure de l'agent |
+| `original_barcode` | string | `Ticket d'origine: …` (retour) |
+| `cashier_name` | string | `Caissier: …` |
+| `customer_name` | string | `Client: …`, ou `Vendeur: …` sur un rachat / une proposition |
+| `buyback_items[]` `{name, barcode, amount}` | array | Avoir rachat déduit : `name barcode` … `-amount` |
+| `return_credits[]` `{name, barcode, amount}` | array | Avoir retour déduit : `name barcode` … `-amount` |
+| `bonus`, `bonus_label` | string | Bonus d'un rachat : `bonus_label` … `+bonus` (rien si `0.00`) |
+| `total_payment` | string | Rachat : montant imprimé dans `TOTAL:` (`total` devient le sous-total). Proposition : option « avoir » |
+| `payment_lines[]` | array | Paiements détaillés, voir ci-dessous. Vide : repli sur `payments` |
+| `gift_card_barcode`, `gift_card_amount` | string | Rachat sans `payment_lines` : `Carte cadeau ...4821` et `Nouveau solde` |
+
+`payment_lines[]` : `label` et `amount` (ligne principale), `gift_card_last4` (suffixe
+` ...4821`), puis les sous-lignes `amount_given` (`Recu`), `change_given` (`Rendu`),
+`gift_card_balance` (`Solde restant`, ou `Nouveau solde` sur un rachat / un retour),
+`reference` (`Ref. …`). `method` est réservé et non imprimé.
+
+`payments` reste une liste de chaînes : un champ déjà lu par l'agent ne change jamais de
+type JSON (sinon le ticket entier est rejeté). Les nouveaux champs mal typés sont lus comme
+absents. `vat_lines` et `vat_margin_mention` sont réservés et ignorés pour l'instant.
+Exemples complets et rendus attendus : `internal/receipt/testdata/contract/`.
 
 ### `label` (étiquette prix)
 

@@ -5,8 +5,8 @@ Ticket: POS-20261127-ABCDEFGHJK
 
 <1B>E<01>ARTICLE                QTE         PRIX
 <1B>E<00>------------------------------------------------
-Ete a la mer          1          14.00
-Carnet a spirales fic   2           4.50
+Ete a la mer             1          14.00
+Carnet a spirales fict   2           4.50
 ------------------------------------------------
 <1B>a<02><1B>E<01>TOTAL:      23.00 EUR
 <1B>E<00>
