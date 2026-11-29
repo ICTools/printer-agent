@@ -1,0 +1,22 @@
+{
+  "type": "buyback_proposal",
+  "is_proposal": true,
+  "title": "PROPOSITION DE RACHAT",
+  "barcode": "BUY-20261120-AB12CD34",
+  "barcode_symbology": "CODE128",
+  "operation_date": "2026-11-20T10:50:00+01:00",
+  "cashier_name": "Camille",
+  "customer_name": "Paul Fictif",
+  "item_count": 2,
+  "items": [
+    {"name": "Roman d'occasion fictif", "quantity": 1, "unit_price": "1.40"},
+    {"name": "Essai fictif", "quantity": 1, "unit_price": "2.00"}
+  ],
+  "total": "3.40",
+  "bonus": "0.34",
+  "total_payment": "3.74",
+  "store_address_1": "Librairie Exemple",
+  "store_address_2": "Rue des Tests 1, 1000 Bruxelles",
+  "store_phone": "02 000 00 00",
+  "store_vat": "BE0000000097"
+}

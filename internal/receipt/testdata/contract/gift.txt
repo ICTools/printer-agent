@@ -1,0 +1,19 @@
+               Librairie Exemple
+        Rue des Tests 1, 1000 Bruxelles
+               Tel: 02 000 00 00
+               TVA: BE0000000097
+
+                 TICKET CADEAU
+
+Date: 27/11/2026 15:42
+Ticket: POS-20261127-ABCDEFGHJK
+Caissier: Camille
+
+ARTICLE                                      QTE
+------------------------------------------------
+Le Voyage imaginaire                           1
+Carnet a spirales fictif grand format          2
+Album illustre                                 1
+------------------------------------------------
+
+             Merci de votre visite!

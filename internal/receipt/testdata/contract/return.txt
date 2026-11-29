@@ -1,0 +1,25 @@
+               Librairie Exemple
+        Rue des Tests 1, 1000 Bruxelles
+               Tel: 02 000 00 00
+               TVA: BE0000000097
+
+                     RETOUR
+
+Date: 27/11/2026 15:30
+Ticket: POS-20261127-KLMNPQRSTU
+Ticket d'origine: POS-20261118-QRSTUVWXYZ
+Caissier: Camille
+Client: Jeanne Exemple
+
+ARTICLE                QTE         PRIX
+------------------------------------------------
+Guide de voyage fictif   1          14.00
+------------------------------------------------
+Sous-total                                 14.00
+Remise adherent                            -0.70
+                          TOTAL RENDU: 13.30 EUR
+
+COMPENSATION
+Avoir                                      13.30
+
+             Merci de votre visite!

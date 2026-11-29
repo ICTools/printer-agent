@@ -1,0 +1,12 @@
+{
+  "barcode": "POS-20261127-ABCDEFGHJK",
+  "barcode_symbology": "CODE128",
+  "items": [
+    {"name": "Été à la mer", "quantity": 1, "unit_price": "14.00"},
+    {"name": "Carnet à spirales fictif grand format", "quantity": 2, "unit_price": "4.50"}
+  ],
+  "payments": ["Espèces"],
+  "subtotal": "23.00",
+  "total": "23.00",
+  "store_address_1": "Librairie Exemple", "store_address_2": null, "store_phone": null, "store_vat": null
+}

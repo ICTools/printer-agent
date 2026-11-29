@@ -1,0 +1,32 @@
+{
+  "type": "sale",
+  "barcode": "POS-20261127-ABCDEFGHJK",
+  "barcode_symbology": "CODE128",
+  "operation_date": "2026-11-27T15:42:10+01:00",
+  "cashier_name": "Camille",
+  "customer_name": "Jeanne Exemple",
+  "items": [
+    {"name": "Le Voyage imaginaire", "quantity": 1, "unit_price": "14.00"},
+    {"name": "Carnet à spirales fictif grand format", "quantity": 2, "unit_price": "4.50"},
+    {"name": "Album illustré", "quantity": 1, "unit_price": "18.00", "discount_percent": "10.00", "original_unit_price": "20.00"}
+  ],
+  "subtotal": "41.00",
+  "discount_label": "Remise adhérent (5%)",
+  "discount_amount": "2.05",
+  "buyback_items": [
+    {"name": "Avoir rachat", "barcode": "BUY-20261120-AB12CD34", "amount": "3.74"}
+  ],
+  "return_credits": [
+    {"name": "Avoir retour", "barcode": "POS-20261118-QRSTUVWXYZ", "amount": "13.30"}
+  ],
+  "total": "21.91",
+  "payments": ["Carte cadeau", "Espèces"],
+  "payment_lines": [
+    {"method": "gift_card", "label": "Carte cadeau", "amount": "10.00", "gift_card_last4": "4821", "gift_card_balance": "15.00"},
+    {"method": "cash", "label": "Espèces", "amount": "11.91", "amount_given": "20.00", "change_given": "8.09"}
+  ],
+  "store_address_1": "Librairie Exemple",
+  "store_address_2": "Rue des Tests 1, 1000 Bruxelles",
+  "store_phone": "02 000 00 00",
+  "store_vat": "BE0000000097"
+}

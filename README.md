@@ -523,9 +523,86 @@ Response:
 | `store_vat` | string | Non | Numéro TVA |
 | `store_social` | string | Non | Réseaux sociaux |
 | `store_website` | string | Non | Site web |
+| `subtotal`, `total` | string | Non | Sous-total et total, imprimés tels quels |
+| `discount_label`, `discount_amount` | string | Non | Remise adhérent (montant positif, imprimé avec `-`) |
+| `barcode_symbology` | string | Non | `CODE128` (défaut) ou `QR` |
+| `is_gift_receipt`, `is_return_receipt` | bool | Non | Ticket sans prix |
 
-> Le total est calculé automatiquement. La date/heure est prise à l'impression.
 > Les champs `store_*` peuvent être configurés via variables d'environnement.
+> Sans `total`, le total est calculé à partir des lignes (anciens serveurs) ; sinon l'agent
+> imprime les montants reçus sans rien recalculer.
+
+#### Contrat des tickets cohérents (chapitreneuf#1001)
+
+Tous ces champs sont optionnels : un champ absent, `null` ou vide n'imprime rien, un champ
+inconnu est ignoré. Les montants sont des chaînes (`"12.50"`), envoyés positifs ; l'agent
+ajoute le signe et ne fait aucun calcul.
+
+| Champ | Type | Rendu |
+|-------|------|-------|
+| `type` | string | `sale` (défaut), `gift`, `priceless`, `buyback`, `buyback_proposal`, `return`, `put_aside`. Valeur inconnue : vente |
+| `title` | string | Titre centré en gras, tel quel. Absent : `TICKET CADEAU` / `TICKET DE RETOUR` selon les drapeaux |
+| `is_duplicate` | bool | Ligne `DUPLICATA` sous le titre |
+| `is_proposal` | bool | Proposition de rachat (comme `type: buyback_proposal`) |
+| `operation_date` | string RFC 3339 | `Date: 27/11/2026 15:42`, heure portée par la chaîne, sans conversion. Absent ou illisible : heure de l'agent |
+| `original_barcode` | string | `Ticket d'origine: …` (retour) |
+| `cashier_name` | string | `Caissier: …` |
+| `customer_name` | string | `Client: …`, ou `Vendeur: …` sur un rachat / une proposition |
+| `buyback_items[]` `{name, barcode, amount}` | array | Avoir rachat déduit : `name barcode` … `-amount` |
+| `return_credits[]` `{name, barcode, amount}` | array | Avoir retour déduit : `name barcode` … `-amount` |
+| `bonus`, `bonus_label` | string | Bonus d'un rachat : `bonus_label` … `+bonus` (rien si `0.00`) |
+| `total_payment` | string | Rachat : montant imprimé dans `TOTAL:` (`total` devient le sous-total). Proposition : option « avoir » |
+| `payment_lines[]` | array | Paiements détaillés, voir ci-dessous. Vide : repli sur `payments` |
+| `gift_card_barcode`, `gift_card_amount` | string | Rachat sans `payment_lines` : `Carte cadeau ...4821` et `Nouveau solde` |
+
+`payment_lines[]` : `label` et `amount` (ligne principale), `gift_card_last4` (suffixe
+` ...4821`), puis les sous-lignes `amount_given` (`Recu`), `change_given` (`Rendu`),
+`gift_card_balance` (`Solde restant`, ou `Nouveau solde` sur un rachat / un retour),
+`reference` (`Ref. …`). `method` est réservé et non imprimé.
+
+`payments` reste une liste de chaînes : un champ déjà lu par l'agent ne change jamais de
+type JSON (sinon le ticket entier est rejeté). Les nouveaux champs mal typés sont lus comme
+absents.
+Exemples complets et rendus attendus : `internal/receipt/testdata/contract/`.
+
+##### Bloc TVA (`vat_lines`, `vat_margin_mention`)
+
+> **Non validé par le comptable** (chapitreneuf#1001) : le libellé de la mention du régime
+> de la marge et le caractère obligatoire du bloc sur un ticket de caisse ne sont pas
+> tranchés. L'agent ne contient aucun libellé de mention et n'impose pas le bloc : il
+> l'imprime seulement si l'application l'envoie.
+
+```json
+{
+  "vat_lines": [
+    {"rate": "6.00", "base": "13.21", "vat": "0.79"},
+    {"rate": "21.00", "base": "7.44", "vat": "1.56"}
+  ],
+  "vat_margin_mention": "Texte fourni par l'application"
+}
+```
+
+```
+TVA
+TVA 6.00% sur 13.21                         0.79
+TVA 21.00% sur 7.44                         1.56
+Texte fourni par l'application
+```
+
+| Champ | Type | Rendu |
+|-------|------|-------|
+| `vat_lines[]` `{rate, base, vat}` | array | Une ligne par entrée, dans l'ordre reçu : `TVA {rate}% sur {base}` … `{vat}`. Entrée sans `rate` ou sans `vat` : sautée. Sans `base` : `TVA {rate}%` … `{vat}` |
+| `vat_margin_mention` | string | Imprimée telle que reçue (accents retirés comme tout le ticket), repliée sur les espaces à 48 colonnes, 200 caractères au plus |
+
+- Emplacement : après les paiements, avant `Merci de votre visite!`, sous la rubrique `TVA`
+  en gras. Rubrique et lignes ne sont imprimées que s'il y a quelque chose à imprimer ; sans
+  ces champs le ticket est identique, octet pour octet.
+- L'agent ne calcule rien : taux, bases et montants sont des chaînes imprimées telles
+  quelles (`%` ajouté après `rate` s'il ne le porte pas déjà) ; aucun total, aucun contrôle.
+- Tickets : vente et retour (`type: return`). Jamais sur un ticket cadeau / sans prix, un
+  rachat, une proposition ou une mise de côté, même si les champs sont envoyés.
+- Mauvais type (`vat_lines` non tableau, entrée non objet, mention non chaîne) : ignoré
+  sans erreur. Caractères de contrôle supprimés, textes bornés à 200 caractères.
 
 ### `label` (étiquette prix)
 

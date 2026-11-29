@@ -1,0 +1,11 @@
+{
+  "barcode": "POS-20261127-ABCDEFGHJK",
+  "barcode_symbology": "CODE128",
+  "items": [
+    {"name": "Le Voyage imaginaire", "quantity": 1, "unit_price": "14.00"},
+    {"name": "Album illustre", "quantity": 1, "unit_price": "20.00"}
+  ],
+  "total": "34.00",
+  "is_return_receipt": true,
+  "store_address_1": "Librairie Exemple", "store_address_2": "Rue des Tests 1, 1000 Bruxelles", "store_phone": "02 000 00 00", "store_vat": "BE0000000097"
+}

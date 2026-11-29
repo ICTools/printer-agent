@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -376,5 +378,45 @@ func TestDownloadImage_Cleanup(t *testing.T) {
 	// File should not exist after cleanup
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("expected file to be deleted after cleanup")
+	}
+}
+
+// chapitreneuf#1001: the ticket date is the operation date of the payload; the agent clock
+// is only the fallback for payloads without one.
+func TestDispatchReceipt_OperationDateOrAgentClock(t *testing.T) {
+	for _, key := range []string{"RECEIPT_LOGO_PATH", "STORE_ADDRESS_LINE1", "STORE_ADDRESS_LINE2", "STORE_PHONE", "STORE_VAT_NUMBER", "STORE_SOCIAL_HANDLE", "STORE_WEBSITE"} {
+		t.Setenv(key, "")
+	}
+	d := NewDispatcher(registry.NewRegistry())
+	d.clock = func() time.Time { return time.Date(2026, 11, 29, 9, 5, 0, 0, time.UTC) }
+
+	for payload, want := range map[string]string{
+		`{"barcode": "POS-1", "items": [], "total": "1.00"}`:                                                                      "Date: 29/11/2026 09:05\n",
+		`{"barcode": "POS-1", "items": [], "total": "1.00", "operation_date": "2026-11-27T15:42:10+01:00"}`:                       "Date: 27/11/2026 15:42\n",
+		`{"barcode": "POS-1", "items": [], "total": "1.00", "operation_date": "2026-11-27T15:42:10+01:00", "is_duplicate": true}`: "DUPLICATA\n\n\x1bE\x00\x1ba\x00Date: 27/11/2026 15:42\n",
+	} {
+		device := filepath.Join(t.TempDir(), "printer")
+		if err := os.WriteFile(device, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		job := api.Job{ID: "job-1", Type: api.JobTypeReceipt, Payload: json.RawMessage(payload)}
+		if err := d.dispatchReceipt(job, &registry.PrinterInfo{ID: "receipt", DevicePath: device}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(device)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(got), want) {
+			t.Errorf("payload %s: missing %q in %q", payload, want, got)
+		}
+	}
+}
+
+func TestDispatcher_DefaultClockIsTheSystemClock(t *testing.T) {
+	d := NewDispatcher(registry.NewRegistry())
+	before := time.Now()
+	if now := d.now(); now.Before(before) || now.After(before.Add(time.Minute)) {
+		t.Fatalf("now = %v", now)
 	}
 }

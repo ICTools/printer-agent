@@ -1,0 +1,25 @@
+{
+  "type": "return",
+  "title": "RETOUR",
+  "barcode": "POS-20261127-KLMNPQRSTU",
+  "barcode_symbology": "CODE128",
+  "original_barcode": "POS-20261118-QRSTUVWXYZ",
+  "operation_date": "2026-11-27T15:30:00+01:00",
+  "cashier_name": "Camille",
+  "customer_name": "Jeanne Exemple",
+  "items": [
+    {"name": "Guide de voyage fictif", "quantity": 1, "unit_price": "14.00"}
+  ],
+  "subtotal": "14.00",
+  "discount_label": "Remise adhérent",
+  "discount_amount": "0.70",
+  "total": "13.30",
+  "payments": ["Avoir"],
+  "payment_lines": [
+    {"method": "credit", "label": "Avoir", "amount": "13.30"}
+  ],
+  "store_address_1": "Librairie Exemple",
+  "store_address_2": "Rue des Tests 1, 1000 Bruxelles",
+  "store_phone": "02 000 00 00",
+  "store_vat": "BE0000000097"
+}
