@@ -24,3 +24,7 @@ where the contract says so:
 The JSON examples of section 4 of the #1001 contract. `*.txt` is the ticket as the contract
 draws it (48 columns, up to the barcode): the test applies the ESC/POS alignment to the
 rendered bytes and compares line for line.
+
+`sale_vat` is the `sale` example with the VAT block (`vat_lines`, `vat_margin_mention`).
+The mention in it is a placeholder: the real wording comes from the application and is not
+decided yet.

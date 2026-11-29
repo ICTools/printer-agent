@@ -1,0 +1,42 @@
+<1B>@<1B>t<13><1B>a<01>Librairie Exemple
+Rue des Tests 1, 1000 Bruxelles
+Tel: 02 000 00 00
+TVA: BE0000000097
+
+<1B>a<00>Date: 27/11/2026 15:42
+Ticket: POS-20261127-ABCDEFGHJK
+Caissier: Camille
+Client: Jeanne Exemple
+
+<1B>E<01>ARTICLE                QTE         PRIX
+<1B>E<00>------------------------------------------------
+Le Voyage imaginaire     1          14.00
+Carnet a spirales fict   2           4.50
+Album illustre           1          18.00
+  1 x 20.00  -10.00%                       18.00
+------------------------------------------------
+<1B>a<02>Sous-total                                 41.00
+Remise adherent (5%)                       -2.05
+Avoir rachat BUY-20261120-AB12CD34         -3.74
+Avoir retour POS-20261118-QRSTUVWXYZ      -13.30
+<1B>E<01>TOTAL:      21.91 EUR
+<1B>E<00>
+<1B>a<00><1B>E<01>PAIEMENT
+<1B>E<00>Carte cadeau ...4821                       10.00
+  Solde restant                            15.00
+Especes                                    11.91
+  Recu                                     20.00
+  Rendu                                     8.09
+
+<1B>a<01><1B>a<00><1B>E<01>TVA
+<1B>E<00>TVA 6.00% sur 13.21                         0.79
+TVA 21.00% sur 7.44                         1.56
+Texte d'exemple fourni par l'application pour
+les articles d'occasion (libelle non valide).
+
+<1B>a<01>Merci de votre visite!
+<1D>hd<1D>w<02><1D>H<02><1D>f<00><1D>kI<19>{BPOS-{C<14><1A><0B><1B>{B-ABCDEFGHJK
+
+
+
+<1D>V<01>

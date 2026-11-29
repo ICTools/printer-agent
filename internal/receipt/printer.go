@@ -64,6 +64,17 @@ type Receipt struct {
 	PaymentLines    []PaymentLine
 	GiftCardBarcode string
 	GiftCardAmount  string
+
+	// VAT block (chapitreneuf#1001, block 8), printed only when the payload carries it.
+	VatLines         []VatLine
+	VatMarginMention string // margin scheme mention: the application provides the wording
+}
+
+// VatLine is the VAT of one rate. The application computes the three values.
+type VatLine struct {
+	Rate string // percent, as sent: "6.00"
+	Base string // amount excluding VAT
+	Vat  string // VAT amount
 }
 
 // CreditLine is a credit deducted from a sale (buyback credit, return credit).
@@ -201,7 +212,7 @@ var sleep = time.Sleep
 //
 // Layout (chapitreneuf#1001), the same blocks in the same order on every ticket, a block
 // without data is not printed: store identity, title and DUPLICATA, date / reference /
-// cashier / customer, lines, subtotal and deductions, TOTAL, payments, footer, barcode.
+// cashier / customer, lines, subtotal and deductions, TOTAL, payments, VAT, footer, barcode.
 //
 // Priceless tickets (gift slip, priceless copy: is_gift_receipt / is_return_receipt,
 // chapitreneuf #874) never show a price, a discount, a subtotal, a total or the payments.
@@ -454,6 +465,24 @@ func (p *Printer) writeReceipt(w io.Writer, r Receipt) error {
 			if err := sendLine(nl); err != nil {
 				return err
 			}
+		}
+	}
+	// VAT block: only what the payload carries, left-aligned under a bold heading.
+	if vat := r.vatBlock(v); len(vat) > 0 {
+		if err := sendRaw([]byte{0x1b, 'a', 0, 0x1b, 'E', 1}); err != nil {
+			return err
+		}
+		if err := sendLine("TVA" + nl); err != nil {
+			return err
+		}
+		if err := sendRaw([]byte{0x1b, 'E', 0}); err != nil {
+			return err
+		}
+		if err := sendLine(strings.Join(vat, nl) + nl + nl); err != nil {
+			return err
+		}
+		if err := sendRaw([]byte{0x1b, 'a', 1}); err != nil {
+			return err
 		}
 	}
 	if err := sendLine("Merci de votre visite!" + nl); err != nil {

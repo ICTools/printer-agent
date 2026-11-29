@@ -57,7 +57,18 @@ func FromPayload(p *api.ReceiptPayload, now time.Time) Receipt {
 		PaymentLines:    paymentLines(p.PaymentLines),
 		GiftCardBarcode: string(p.GiftCardBarcode),
 		GiftCardAmount:  string(p.GiftCardAmount),
+
+		VatLines:         vatLines(p.VatLines),
+		VatMarginMention: string(p.VatMarginMention),
 	}
+}
+
+func vatLines(in api.VatLines) []VatLine {
+	out := make([]VatLine, len(in))
+	for i, l := range in {
+		out[i] = VatLine{Rate: string(l.Rate), Base: string(l.Base), Vat: string(l.Vat)}
+	}
+	return out
 }
 
 func credits(in api.CreditLines) []CreditLine {

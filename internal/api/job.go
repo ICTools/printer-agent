@@ -60,7 +60,7 @@ type FetchNextJobParams struct {
 // the ticket is not printed): payments is a list of strings, amounts are strings,
 // items[].quantity is an integer. Fields added by #1001 use the Lenient* types: a wrongly
 // typed value is read as "absent" and the rest of the ticket still prints. Unknown keys are
-// ignored, including the reserved VAT block (vat_lines, vat_margin_mention).
+// ignored.
 type ReceiptPayload struct {
 	// Type selects the ticket variant: "" / "sale", "gift", "priceless", "buyback",
 	// "buyback_proposal", "return", "put_aside". An unknown value prints as a sale.
@@ -116,6 +116,18 @@ type ReceiptPayload struct {
 	// after the credit (payloads without payment_lines).
 	GiftCardBarcode LenientString `json:"gift_card_barcode,omitempty"`
 	GiftCardAmount  LenientString `json:"gift_card_amount,omitempty"`
+	// VatLines is the VAT breakdown of the sale, one entry per rate, computed by the
+	// application. VatMarginMention is the margin scheme mention, printed as received.
+	VatLines         VatLines      `json:"vat_lines,omitempty"`
+	VatMarginMention LenientString `json:"vat_margin_mention,omitempty"`
+}
+
+// VatLine is an entry of vat_lines: a rate in percent ("6.00"), the base excluding VAT and
+// the VAT amount. The three are printed as sent.
+type VatLine struct {
+	Rate LenientString `json:"rate,omitempty"`
+	Base LenientString `json:"base,omitempty"`
+	Vat  LenientString `json:"vat,omitempty"`
 }
 
 // CreditLine is an entry of buyback_items / return_credits.
@@ -182,6 +194,14 @@ type PaymentLines []PaymentLine
 
 func (l *PaymentLines) UnmarshalJSON(b []byte) error {
 	*l = lenientList[PaymentLine](b)
+	return nil
+}
+
+// VatLines reads an array of objects, with the same tolerance as CreditLines.
+type VatLines []VatLine
+
+func (l *VatLines) UnmarshalJSON(b []byte) error {
+	*l = lenientList[VatLine](b)
 	return nil
 }
 

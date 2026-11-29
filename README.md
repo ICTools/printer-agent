@@ -562,8 +562,47 @@ ajoute le signe et ne fait aucun calcul.
 
 `payments` reste une liste de chaînes : un champ déjà lu par l'agent ne change jamais de
 type JSON (sinon le ticket entier est rejeté). Les nouveaux champs mal typés sont lus comme
-absents. `vat_lines` et `vat_margin_mention` sont réservés et ignorés pour l'instant.
+absents.
 Exemples complets et rendus attendus : `internal/receipt/testdata/contract/`.
+
+##### Bloc TVA (`vat_lines`, `vat_margin_mention`)
+
+> **Non validé par le comptable** (chapitreneuf#1001) : le libellé de la mention du régime
+> de la marge et le caractère obligatoire du bloc sur un ticket de caisse ne sont pas
+> tranchés. L'agent ne contient aucun libellé de mention et n'impose pas le bloc : il
+> l'imprime seulement si l'application l'envoie.
+
+```json
+{
+  "vat_lines": [
+    {"rate": "6.00", "base": "13.21", "vat": "0.79"},
+    {"rate": "21.00", "base": "7.44", "vat": "1.56"}
+  ],
+  "vat_margin_mention": "Texte fourni par l'application"
+}
+```
+
+```
+TVA
+TVA 6.00% sur 13.21                         0.79
+TVA 21.00% sur 7.44                         1.56
+Texte fourni par l'application
+```
+
+| Champ | Type | Rendu |
+|-------|------|-------|
+| `vat_lines[]` `{rate, base, vat}` | array | Une ligne par entrée, dans l'ordre reçu : `TVA {rate}% sur {base}` … `{vat}`. Entrée sans `rate` ou sans `vat` : sautée. Sans `base` : `TVA {rate}%` … `{vat}` |
+| `vat_margin_mention` | string | Imprimée telle que reçue (accents retirés comme tout le ticket), repliée sur les espaces à 48 colonnes, 200 caractères au plus |
+
+- Emplacement : après les paiements, avant `Merci de votre visite!`, sous la rubrique `TVA`
+  en gras. Rubrique et lignes ne sont imprimées que s'il y a quelque chose à imprimer ; sans
+  ces champs le ticket est identique, octet pour octet.
+- L'agent ne calcule rien : taux, bases et montants sont des chaînes imprimées telles
+  quelles (`%` ajouté après `rate` s'il ne le porte pas déjà) ; aucun total, aucun contrôle.
+- Tickets : vente et retour (`type: return`). Jamais sur un ticket cadeau / sans prix, un
+  rachat, une proposition ou une mise de côté, même si les champs sont envoyés.
+- Mauvais type (`vat_lines` non tableau, entrée non objet, mention non chaîne) : ignoré
+  sans erreur. Caractères de contrôle supprimés, textes bornés à 200 caractères.
 
 ### `label` (étiquette prix)
 

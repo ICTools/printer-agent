@@ -88,12 +88,10 @@ func TestParseReceiptPayloadReadsTheConsistentTicketContract(t *testing.T) {
 	}
 }
 
-// Unknown keys are ignored whatever their type, including the VAT block reserved for later.
-func TestParseReceiptPayloadIgnoresUnknownAndReservedFields(t *testing.T) {
+// Unknown keys are ignored whatever their type.
+func TestParseReceiptPayloadIgnoresUnknownFields(t *testing.T) {
 	job := Job{Payload: json.RawMessage(`{
 		"barcode": "POS-1", "items": [], "total": "1.00",
-		"vat_lines": [{"rate": "6.00", "base": "20.67", "vat": "1.24"}],
-		"vat_margin_mention": "Regime particulier",
 		"item_count": 2, "customer_name_size": "quadruple", "paper_feed_lines": 50,
 		"some_future_field": {"nested": [1, 2, {"x": null}]}
 	}`)}
@@ -104,6 +102,61 @@ func TestParseReceiptPayloadIgnoresUnknownAndReservedFields(t *testing.T) {
 	}
 	if p.Barcode != "POS-1" || p.Total != "1.00" {
 		t.Fatalf("known fields lost: %+v", p)
+	}
+}
+
+func TestParseReceiptPayloadReadsTheVatBlock(t *testing.T) {
+	job := Job{Payload: json.RawMessage(`{
+		"barcode": "POS-1", "items": [], "total": "1.00",
+		"vat_lines": [{"rate": "6.00", "base": "20.67", "vat": "1.24"}, {"rate": "21.00", "base": "4.13", "vat": "0.87"}],
+		"vat_margin_mention": "Texte fourni par l'application"
+	}`)}
+
+	p, err := job.ParseReceiptPayload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := VatLines{{Rate: "6.00", Base: "20.67", Vat: "1.24"}, {Rate: "21.00", Base: "4.13", Vat: "0.87"}}
+	if !reflect.DeepEqual(p.VatLines, want) {
+		t.Errorf("vat_lines = %+v, want %+v", p.VatLines, want)
+	}
+	if p.VatMarginMention != "Texte fourni par l'application" {
+		t.Errorf("vat_margin_mention = %q", p.VatMarginMention)
+	}
+}
+
+// A wrongly typed VAT field reads as absent and never fails the payload.
+func TestParseReceiptPayloadToleratesAWronglyTypedVatBlock(t *testing.T) {
+	for name, fields := range map[string]string{
+		"null":             `"vat_lines": null, "vat_margin_mention": null`,
+		"empty":            `"vat_lines": [], "vat_margin_mention": ""`,
+		"string / array":   `"vat_lines": "6.00", "vat_margin_mention": ["x"]`,
+		"object / object":  `"vat_lines": {"rate": "6.00", "base": "1.00", "vat": "0.06"}, "vat_margin_mention": {"text": "x"}`,
+		"number / boolean": `"vat_lines": 6, "vat_margin_mention": true`,
+		"boolean / empty":  `"vat_lines": false, "vat_margin_mention": []`,
+	} {
+		job := Job{Payload: json.RawMessage(`{"barcode": "POS-1", "items": [], "total": "1.00", ` + fields + `}`)}
+		p, err := job.ParseReceiptPayload()
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(p.VatLines) != 0 || p.VatMarginMention != "" || p.Total != "1.00" {
+			t.Errorf("%s: read as %+v / %q", name, p.VatLines, p.VatMarginMention)
+		}
+	}
+
+	// Entries that are not objects are skipped, wrongly typed values of an entry read as "",
+	// a JSON number is kept as the literal that was sent.
+	job := Job{Payload: json.RawMessage(`{"barcode": "POS-1", "items": [], "vat_margin_mention": 12,
+		"vat_lines": ["6.00", 7, null, [], {"rate": 6, "base": 20.5, "vat": "1.23"}, {"rate": ["21"], "base": {}, "vat": true}]}`)}
+	p, err := job.ParseReceiptPayload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := VatLines{{Rate: "6", Base: "20.5", Vat: "1.23"}, {}}
+	if !reflect.DeepEqual(p.VatLines, want) || p.VatMarginMention != "12" {
+		t.Errorf("vat_lines = %+v, mention = %q", p.VatLines, p.VatMarginMention)
 	}
 }
 

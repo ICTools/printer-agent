@@ -98,6 +98,7 @@ func (r Receipt) sanitized() Receipt {
 		&r.Barcode, &r.Subtotal, &r.Total, &r.DiscountLabel, &r.DiscountAmount,
 		&r.Title, &r.OperationDate, &r.OriginalBarcode, &r.CashierName, &r.CustomerName,
 		&r.Bonus, &r.BonusLabel, &r.TotalPayment, &r.GiftCardBarcode, &r.GiftCardAmount,
+		&r.VatMarginMention,
 	} {
 		*f = clean(*f)
 	}
@@ -136,6 +137,12 @@ func (r Receipt) sanitized() Receipt {
 		}
 	}
 	r.PaymentLines = lines
+
+	vat := make([]VatLine, len(r.VatLines))
+	for i, l := range r.VatLines {
+		vat[i] = VatLine{Rate: clean(l.Rate), Base: clean(l.Base), Vat: clean(l.Vat)}
+	}
+	r.VatLines = vat
 	return r
 }
 
@@ -305,6 +312,61 @@ func (r Receipt) giftCardFallback() []string {
 	lines := []string{"Carte cadeau ..." + lastChars(r.GiftCardBarcode, 4)}
 	if r.GiftCardAmount != "" {
 		lines = append(lines, lr("  Nouveau solde", r.GiftCardAmount))
+	}
+	return lines
+}
+
+// vatBlock renders the VAT block of a sale or a return: one line per entry of vat_lines,
+// then the margin scheme mention. Rates, amounts and the mention are printed as received:
+// nothing is computed and no wording of the mention lives in the agent. Other tickets
+// (buyback, proposal, priceless) never print it.
+func (r Receipt) vatBlock(v variant) []string {
+	if v != variantSale && v != variantReturn {
+		return nil
+	}
+	var lines []string
+	for _, l := range r.VatLines {
+		if l.Rate == "" || l.Vat == "" {
+			continue
+		}
+		label := "TVA " + l.Rate
+		if !strings.HasSuffix(l.Rate, "%") {
+			label += "%"
+		}
+		if l.Base != "" {
+			label += " sur " + l.Base
+		}
+		lines = append(lines, lr(label, l.Vat))
+	}
+	return append(lines, wrap(r.VatMarginMention, lineWidth)...)
+}
+
+// wrap folds a text on its spaces into lines of at most n characters. A word longer than a
+// line is cut. A blank text gives no line.
+func wrap(s string, n int) []string {
+	var lines []string
+	line := ""
+	for _, word := range strings.Fields(s) {
+		for width(word) > n {
+			if line != "" {
+				lines = append(lines, line)
+				line = ""
+			}
+			lines = append(lines, truncate(word, n))
+			word = string([]rune(word)[n:])
+		}
+		switch {
+		case line == "":
+			line = word
+		case width(line)+1+width(word) <= n:
+			line += " " + word
+		default:
+			lines = append(lines, line)
+			line = word
+		}
+	}
+	if line != "" {
+		lines = append(lines, line)
 	}
 	return lines
 }
